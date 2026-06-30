@@ -1,0 +1,11 @@
+syntax = "proto2";
+
+package com.parser;
+
+message Base { extensions 100 to max; }
+
+extend Base { optional string nickname = 100; }
+
+message GroupHolder {
+  optional group Metadata = 1 { optional string value = 2; }
+}

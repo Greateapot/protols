@@ -1,0 +1,3 @@
+[submodule "vendor/tree-sitter-proto"]
+	path = vendor/tree-sitter-proto
+	url = https://github.com/coder3101/tree-sitter-proto

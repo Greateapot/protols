@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package com.parser;
+
+message Container {
+  string title = 1;
+
+  repeated string tags = 2;
+
+  optional int32 count = 3;
+
+  map<string, int32> counters = 4;
+
+  oneof payload {
+    string text = 5;
+    bytes data = 6;
+  }
+
+  reserved 10 to max;
+}

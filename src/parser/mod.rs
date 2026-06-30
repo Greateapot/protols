@@ -7,7 +7,9 @@ mod definition;
 mod diagnostics;
 mod docsymbol;
 mod hover;
+mod queries;
 mod rename;
+mod semantic;
 mod tree;
 
 pub struct ProtoParser {

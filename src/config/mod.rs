@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+pub mod semantic;
 pub mod workspace;
 
 fn default_clang_format_path() -> String {
