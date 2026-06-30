@@ -1,0 +1,27 @@
+edition = "2024";
+
+package com.parser;
+
+import "google/protobuf/descriptor.proto";
+
+option java_package = "parser.com";
+option java_multiple_files = true;
+
+message Options {
+  option (custom.message_option) = {
+    enabled : 1
+    name : "value"
+    default : 1.5
+  };
+
+  string field = 1 [ deprecated = true, json_name = "field" ];
+}
+
+enum State {
+  option allow_alias = true;
+
+  UNKNOWN = 0 [ deprecated = true ];
+
+  READY = 1;
+  DONE = 1;
+}

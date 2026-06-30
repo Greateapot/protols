@@ -11,9 +11,11 @@ use async_lsp::lsp_types::{
     GotoDefinitionParams, GotoDefinitionResponse, Hover, HoverContents, HoverParams,
     HoverProviderCapability, InitializeParams, InitializeResult, Location, MarkupContent,
     MarkupKind, OneOf, PrepareRenameResponse, ReferenceParams, RenameFilesParams, RenameOptions,
-    RenameParams, ServerCapabilities, ServerInfo, SetTraceParams, TextDocumentPositionParams,
-    TextDocumentSyncCapability, TextDocumentSyncKind, TextEdit, Url, WorkspaceEdit,
-    WorkspaceFileOperationsServerCapabilities, WorkspaceFoldersServerCapabilities,
+    RenameParams, SemanticTokensFullOptions, SemanticTokensOptions, SemanticTokensParams,
+    SemanticTokensRangeParams, SemanticTokensRangeResult, SemanticTokensResult,
+    SemanticTokensServerCapabilities, ServerCapabilities, ServerInfo, SetTraceParams,
+    TextDocumentPositionParams, TextDocumentSyncCapability, TextDocumentSyncKind, TextEdit, Url,
+    WorkspaceEdit, WorkspaceFileOperationsServerCapabilities, WorkspaceFoldersServerCapabilities,
     WorkspaceServerCapabilities, WorkspaceSymbolParams, WorkspaceSymbolResponse,
 };
 use async_lsp::{Error, LanguageClient, ResponseError};
@@ -104,12 +106,26 @@ impl ProtoLanguageServer {
             })
         }
 
+        let semantic_tokens_options = SemanticTokensOptions {
+            legend: self.legend.legend.clone(),
+
+            full: Some(SemanticTokensFullOptions::Bool(true)),
+            range: Some(true),
+
+            work_done_progress_options: Default::default(),
+        };
+
+        let semantic_tokens_capabilities = Some(
+            SemanticTokensServerCapabilities::SemanticTokensOptions(semantic_tokens_options),
+        );
+
         let response = InitializeResult {
             capabilities: ServerCapabilities {
                 // todo(): We might prefer incremental sync at some later stage
                 text_document_sync: Some(TextDocumentSyncCapability::Kind(
                     TextDocumentSyncKind::FULL,
                 )),
+                semantic_tokens_provider: semantic_tokens_capabilities,
                 workspace: workspace_capabilities,
                 definition_provider: Some(OneOf::Left(true)),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
@@ -480,6 +496,41 @@ impl ProtoLanguageServer {
             .and_then(|f| f.format_document_range(&params.range, uri.path(), content.as_str()));
 
         Box::pin(async move { Ok(response) })
+    }
+
+    pub(super) fn semantic_tokens_full(
+        &mut self,
+        params: SemanticTokensParams,
+    ) -> BoxFuture<'static, Result<Option<SemanticTokensResult>, ResponseError>> {
+        let uri = params.text_document.uri;
+        let content = &self.state.get_content(&uri);
+
+        let Some(tree) = self.state.get_tree(&uri) else {
+            error!(uri=%uri, "failed to get tree");
+            return Box::pin(async move { Ok(None) });
+        };
+
+        let tokens = tree.get_semantic_tokens(content, &self.legend);
+
+        Box::pin(async move { Ok(Some(SemanticTokensResult::Tokens(tokens))) })
+    }
+
+    pub(super) fn semantic_tokens_range(
+        &mut self,
+        params: SemanticTokensRangeParams,
+    ) -> BoxFuture<'static, Result<Option<SemanticTokensRangeResult>, ResponseError>> {
+        let uri = params.text_document.uri;
+        let content = &self.state.get_content(&uri);
+        let range = params.range;
+
+        let Some(tree) = self.state.get_tree(&uri) else {
+            error!(uri=%uri, "failed to get tree");
+            return Box::pin(async move { Ok(None) });
+        };
+
+        let tokens = tree.get_semantic_tokens_range(content, &self.legend, range);
+
+        Box::pin(async move { Ok(Some(SemanticTokensRangeResult::Tokens(tokens))) })
     }
 
     pub(super) fn did_save(

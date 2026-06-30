@@ -8,7 +8,8 @@ use async_lsp::{
         },
         request::{
             Completion, DocumentSymbolRequest, Formatting, GotoDefinition, HoverRequest,
-            Initialize, PrepareRenameRequest, RangeFormatting, References, Rename, Shutdown,
+            Initialize, PrepareRenameRequest, RangeFormatting, References, Rename,
+            SemanticTokensFullRequest, SemanticTokensRangeRequest, Shutdown,
             WorkspaceSymbolRequest,
         },
     },
@@ -21,7 +22,11 @@ use std::{
     thread,
 };
 
-use crate::{config::workspace::WorkspaceProtoConfigs, log, state::ProtoLanguageState};
+use crate::{
+    config::{semantic::SemanticConfig, workspace::WorkspaceProtoConfigs},
+    log,
+    state::ProtoLanguageState,
+};
 
 pub struct TickEvent;
 pub struct ProtoLanguageServer {
@@ -31,6 +36,7 @@ pub struct ProtoLanguageServer {
     pub state: ProtoLanguageState,
     pub configs: WorkspaceProtoConfigs,
     pub shutdown_received: bool,
+    pub legend: SemanticConfig,
 }
 
 impl ProtoLanguageServer {
@@ -47,6 +53,7 @@ impl ProtoLanguageServer {
             state: ProtoLanguageState::new(),
             configs: WorkspaceProtoConfigs::new(cli_include_paths, fallback_include_path),
             shutdown_received: false,
+            legend: SemanticConfig::new(),
         });
 
         router.event::<TickEvent>(|st, _| {
@@ -73,6 +80,11 @@ impl ProtoLanguageServer {
         router.request::<WorkspaceSymbolRequest, _>(|st, params| st.workspace_symbol(params));
         router.request::<Formatting, _>(|st, params| st.formatting(params));
         router.request::<RangeFormatting, _>(|st, params| st.range_formatting(params));
+        router
+            .request::<SemanticTokensFullRequest, _>(|st, params| st.semantic_tokens_full(params));
+        router.request::<SemanticTokensRangeRequest, _>(|st, params| {
+            st.semantic_tokens_range(params)
+        });
 
         // Handling notification
         router.notification::<SetTrace>(|st, params| st.set_trace(params));

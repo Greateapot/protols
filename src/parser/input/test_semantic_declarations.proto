@@ -1,0 +1,25 @@
+// File header comment.
+
+edition = "2023";
+
+package com.parser;
+
+import "google/protobuf/empty.proto";
+
+message Author {
+  string name = 1;
+  int32 age = 2;
+}
+
+message Book {
+  string title = 1;
+  Author author = 2;
+}
+
+enum Format {
+  FORMAT_UNSPECIFIED = 0;
+  HARDCOVER = 1;
+  PAPERBACK = 2;
+}
+
+service Library { rpc GetBook(google.protobuf.Empty) returns (Book); }
