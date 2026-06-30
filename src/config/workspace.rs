@@ -87,11 +87,28 @@ impl WorkspaceProtoConfigs {
             .and_then(|w| self.formatters.get(w))
     }
 
-    pub fn get_workspace_for_uri(&self, u: &Url) -> Option<&Url> {
-        let upath = u.to_file_path().ok()?;
-        self.workspaces
-            .iter()
-            .find(|&k| upath.starts_with(k.to_file_path().unwrap()))
+    pub fn get_workspace_for_uri(&self, uri: &Url) -> Option<&Url> {
+        let upath = uri.to_file_path().ok()?;
+
+        self.workspaces.iter().find(|workspace| {
+            let Ok(wpath) = workspace.to_file_path() else {
+                return false;
+            };
+
+            // Ordinary workspace file.
+            if upath.starts_with(&wpath) {
+                return true;
+            }
+
+            // File located inside one of this workspace's include paths.
+            let Some(cfg) = self.configs.get(*workspace) else {
+                return false;
+            };
+
+            self.workspace_include_paths(*workspace, cfg)
+                .map(|paths| paths.iter().any(|p| upath.starts_with(p)))
+                .unwrap_or(false)
+        })
     }
 
     pub fn set_init_include_paths(&mut self, paths: Vec<PathBuf>) {
@@ -99,8 +116,18 @@ impl WorkspaceProtoConfigs {
     }
 
     pub fn get_include_paths(&self, uri: &Url) -> Option<Vec<PathBuf>> {
-        let cfg = self.get_config_for_uri(uri)?;
-        let w = self.get_workspace_for_uri(uri)?.to_file_path().ok()?;
+        let workspace = self.get_workspace_for_uri(uri)?;
+        let cfg = self.configs.get(workspace)?;
+
+        self.workspace_include_paths(workspace, cfg)
+    }
+
+    fn workspace_include_paths(
+        &self,
+        workspace: &Url,
+        cfg: &ProtolsConfig,
+    ) -> Option<Vec<PathBuf>> {
+        let w = workspace.to_file_path().ok()?;
 
         let mut ipath: Vec<PathBuf> = cfg
             .config
@@ -110,7 +137,7 @@ impl WorkspaceProtoConfigs {
             .map(|p| if p.is_relative() { w.join(p) } else { p })
             .collect();
 
-        // Add CLI include paths
+        // CLI include paths
         for path in &self.cli_include_paths {
             if path.is_relative() {
                 ipath.push(w.join(path));
@@ -119,7 +146,7 @@ impl WorkspaceProtoConfigs {
             }
         }
 
-        // Add initialization include paths
+        // Initialization include paths
         for path in &self.init_include_paths {
             if path.is_relative() {
                 ipath.push(w.join(path));
@@ -128,9 +155,12 @@ impl WorkspaceProtoConfigs {
             }
         }
 
-        ipath.push(w.to_path_buf());
+        // Workspace root itself is also an include path.
+        ipath.push(w.clone());
+
         ipath.extend_from_slice(&self.protoc_include_prefix);
         ipath.extend_from_slice(self.fallback_include_path.as_slice());
+
         Some(ipath)
     }
 
